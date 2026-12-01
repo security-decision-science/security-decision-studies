@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Same mean, different tail · FAIR ALE study</title>
+<meta name="description" content="A five-minute interactive explainer: two common ways to implement FAIR Monte Carlo give the same mean annual loss and different tails.">
+<link rel="stylesheet" href="assets/explainer.css">
+<style>
+  /* Parts this page needs that the shared stylesheet does not have yet. */
+  .card .num { margin: 6px 0 4px; font-size: 28px; font-weight: 700; line-height: 1.2; color: var(--dark); font-variant-numeric: tabular-nums; }
+  .card .num.product { color: #2a78d6; }
+  .card .num.compound { color: #c4521f; }
+  .legend i.product { border-top-color: #2a78d6; }
+  .legend i.compound { border-top-color: #eb6834; }
+  table.q { border-collapse: collapse; margin: 0 0 32px; font-variant-numeric: tabular-nums; }
+  table.q th, table.q td { padding: 6px 22px 6px 0; text-align: right; }
+  table.q th:first-child, table.q td:first-child { text-align: left; }
+  table.q th { color: var(--dark); border-bottom: 1px solid var(--light); }
+  .note { color: var(--gray); font-size: 14px; margin: 0 0 32px; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="../README.md">FAIR ALE: closed form vs Monte Carlo</a>
+  <span><a href="mean-vs-simulation.html">The mean and the simulation</a> · <a href="when-it-breaks.html">When it breaks</a></span>
+</header>
+
+<main>
+  <div class="head">
+    <h1>Same mean, different tail</h1>
+    <span class="stepno" id="stepno"></span>
+  </div>
+  <p class="lede">Two common ways to implement FAIR Monte Carlo give the same mean annual loss and different tails. About five minutes.</p>
+
+  <div class="prompt" data-only="1">
+    Same inputs, two implementations. <strong>Product:</strong> each simulated year draws one LEF and one LM and multiplies
+    them, so one loss magnitude scales the whole year. <strong>Compound:</strong> each year draws a Poisson number of loss
+    events from its LEF draw, and a separate LM for each event. <strong>Compare both means with the closed form.</strong>
+  </div>
+  <div class="prompt" data-only="2">
+    The means agree. <strong>Now look at the tail:</strong> the quantiles and the loss exceedance curves. Which
+    implementation has the higher <span class="t-ptail"></span>?
+  </div>
+  <div class="prompt" data-only="3">
+    <strong>Scale LEF with the slider:</strong> more or fewer loss events per year, same LM. Watch which implementation has
+    the wider tail.
+  </div>
+
+  <div class="controls" data-from="3">
+    <div id="s-scale"></div>
+  </div>
+
+  <div class="cards">
+    <div class="card"><h3>Closed form E[LEF] × E[LM]</h3><p class="num" id="c-cf"></p><p class="sub" id="c-cf-sub"></p></div>
+    <div class="card"><h3>Product: simulated mean</h3><p class="num product" id="c-prod"></p><p class="sub" id="c-prod-sub"></p></div>
+    <div class="card"><h3>Compound: simulated mean</h3><p class="num compound" id="c-comp"></p><p class="sub" id="c-comp-sub"></p></div>
+  </div>
+  <p class="note" id="seed-note"></p>
+
+  <p class="result">
+    <span id="r-label"></span>
+    <span class="big" id="r-big"></span>
+    <span id="r-why"></span>
+  </p>
+
+  <div data-from="2">
+    <table class="q" id="qtable"></table>
+    <div class="legend">
+      <span><i class="product"></i>Product</span>
+      <span><i class="compound"></i>Compound</span>
+      <span><i class="dash"></i><span id="t-tail-line"></span></span>
+    </div>
+    <svg class="chart" id="lec"></svg>
+    <p class="caption" id="lec-note"></p>
+  </div>
+
+  <div class="takeaway" data-from="3">
+    <h2>The point</h2>
+    <p>The closed form gives the mean of both implementations. It says nothing about which tail is wider. That depends
+      on the inputs, and on an implementation choice most users never see. Check which one your tool uses before
+      comparing tail numbers across tools.</p>
+    <p id="now"></p>
+    <p><a href="../fair_ale_closed_form.ipynb">Full treatment: the notebook</a></p>
+  </div>
+
+  <details class="setup">
+    <summary>The numbers behind this example</summary>
+    <table id="setup-table"></table>
+    <p id="setup-note"></p>
+  </details>
+
+  <div class="nav">
+    <button class="ghost" id="back">Back</button>
+    <button id="next">Next</button>
+  </div>
+</main>
+
+<footer class="foot">
+  <span>All calculations run on your device. Nothing is sent anywhere.</span>
+  <a href="../fair_ale_closed_form.ipynb">The notebook</a>
+</footer>
+
+<script src="assets/mathx.js"></script>
+<script src="assets/explainer.js"></script>
+<script src="models/fair-ale.js"></script>
+<script>
+(function () {
+  "use strict";
+  var S = FA.DEFAULTS, f = SDX.fmt;
+  var narrow = window.innerWidth < 560;
+  var chartWidth = narrow ? 440 : 820;
+  var scales = S.lef_scales;
+  var state = { step: 1, scaleIndex: scales.indexOf(1) };
+  var pool = FA.yearPool(S, S.pc_years, S.seed), cache = {};
+
+  function money(x) { return f.num(Math.round(x)); }
+  function short(x) {
+    var a = Math.abs(x);
+    if (a >= 1e6) return f.num(x / 1e6, a >= 1e7 ? 0 : 1) + "M";
+    if (a >= 1e3) return f.num(x / 1e3, 0) + "K";
+    return f.num(x, 0);
+  }
+  function pq(q) { return "P" + f.num(100 * q); }
+  function ptail() { return pq(S.q_tail); }
+  function zLine(chk) {
+    return "± " + money(S.z_band * chk.se) + " (" + f.pct(2 * SDM.normCdf(S.z_band) - 1) + " simulation error). |z| = " +
+      f.num(Math.abs(chk.z), 1) + ", " + (chk.consistent ? "below " + f.num(S.z_rule) + ": consistent with the closed form."
+        : "not below " + f.num(S.z_rule) + ": not consistent with the closed form.");
+  }
+
+  // Everything the page shows for one LEF multiple, computed once.
+  function summary(k) {
+    if (cache[k]) return cache[k];
+    var a = pool.at(k, "poisson"), cf = FA.closed(S, k);
+    var P = FA.sortedCopy(a.product), Q = FA.sortedCopy(a.compound);
+    var out = { k: k, cf: cf, prod: FA.check(a.product, cf.E_ale, S), comp: FA.check(a.compound, cf.E_ale, S), P: P, Q: Q,
+                qp: S.qs.map(function (q) { return SDM.quantileSorted(P, q); }),
+                qc: S.qs.map(function (q) { return SDM.quantileSorted(Q, q); }) };
+    out.tailP = SDM.quantileSorted(P, S.q_tail);
+    out.tailC = SDM.quantileSorted(Q, S.q_tail);
+    out.wider = out.tailC > out.tailP ? "compound" : "product";
+    cache[k] = out;
+    return out;
+  }
+  function lefText(k) { return FA.scaled(S.LEF, k).map(function (v) { return f.num(v, 2); }).join(", "); }
+
+  function drawLec(sm) {
+    var n = sm.P.length, lo = Infinity, hi = 0;
+    [sm.P, sm.Q].forEach(function (s) {
+      var i = 0;
+      while (i < n && s[i] <= 0) i++;
+      if (i < n) lo = Math.min(lo, SDM.quantileSorted(s.subarray(i), 0.001));
+      hi = Math.max(hi, s[n - 1]);
+    });
+    var lx0 = Math.floor(Math.log10(lo)), lx1 = Math.ceil(Math.log10(hi)), ly0 = Math.floor(Math.log10(1 / n)), xt = [], yt = [];
+    for (var t = lx0; t <= lx1; t++) xt.push(t);
+    for (t = ly0; t <= 0; t++) yt.push(t);
+    var el = SDX.byId("lec");
+    var sc = SDX.axes(el, { width: chartWidth, height: narrow ? 320 : 360, x: [lx0, lx1], y: [ly0, 0], xTicks: xt, yTicks: yt,
+      xFormat: function (v) { return short(Math.pow(10, v)); },
+      yFormat: function (v) { return f.pct(Math.pow(10, v), Math.max(0, -v - 2)); },
+      xLabel: "Annual loss (scale grows tenfold at each label)", yLabel: "Chance a year loses more" });
+    var yt0 = Math.log10(1 - S.q_tail);
+    SDX.line(el, sc, [[lx0, yt0], [lx1, yt0]], { stroke: "#e74c3c", "stroke-width": 1.2, "stroke-dasharray": "6 5" });
+    var xs = [];
+    for (var i = 0; i < S.lec_points; i++) xs.push(Math.pow(10, lx0 + (lx1 - lx0) * i / (S.lec_points - 1)));
+    [[sm.P, "#2a78d6"], [sm.Q, "#eb6834"]].forEach(function (pair) {
+      var ex = FA.exceedance(pair[0], xs), pts = [];
+      xs.forEach(function (x, j) { if (ex[j] > 0) pts.push([Math.log10(x), Math.log10(ex[j])]); });
+      SDX.line(el, sc, pts, { stroke: pair[1] });
+    });
+    SDX.setText("lec-note", "Each curve shows, for every loss amount, the share of " + f.num(n) + " simulated years that lost more. " +
+      "Both axes grow tenfold at each label. The dashed line marks the " + ptail() + ": where it meets a curve is that implementation's " + ptail() + ".");
+  }
+
+  function drawTable(sm) {
+    var t = SDX.byId("qtable");
+    t.innerHTML = "";
+    var head = t.insertRow();
+    ["Quantile", "Product", "Compound", "Product / compound"].forEach(function (h) {
+      var th = document.createElement("th"); th.textContent = h; head.appendChild(th);
+    });
+    S.qs.forEach(function (q, i) {
+      var row = t.insertRow();
+      [pq(q), money(sm.qp[i]), money(sm.qc[i]), f.num(sm.qp[i] / sm.qc[i], 2)].forEach(function (v) { row.insertCell().textContent = v; });
+    });
+  }
+
+  function render() {
+    var k = scales[state.scaleIndex], sm = summary(k);
+    SDX.setText("c-cf", money(sm.cf.E_ale));
+    SDX.setText("c-cf-sub", "Exact, from the PERT inputs" + (k === 1 ? "." : ", with LEF × " + f.num(k, 2) + "."));
+    SDX.setText("c-prod", money(sm.prod.mean));
+    SDX.setText("c-prod-sub", zLine(sm.prod));
+    SDX.setText("c-comp", money(sm.comp.mean));
+    SDX.setText("c-comp-sub", zLine(sm.comp));
+
+    if (state.step === 1) {
+      var both = sm.prod.consistent && sm.comp.consistent;
+      SDX.setText("r-label", "Simulated means against the closed form, " + f.num(S.pc_years) + " years each");
+      SDX.setText("r-big", both ? "Both agree" : sm.prod.consistent || sm.comp.consistent ? "One of them disagrees" : "Both disagree");
+      SDX.setText("r-why", both
+        ? "Each simulated mean is within simulation error of " + money(sm.cf.E_ale) + ". The simulation adds noise to a number that was exact."
+        : "At least one simulated mean is further from " + money(sm.cf.E_ale) + " than the |z| rule allows. With independent LEF and LM this happens by chance in about " +
+          f.pct(2 * (1 - SDM.normCdf(S.z_rule)), 1) + " of checks.");
+    } else {
+      var tailRatio = sm.tailC / sm.tailP, bigger = Math.max(tailRatio, 1 / tailRatio);
+      SDX.setText("r-label", (k === 1 ? "With the notebook's LEF" : "With LEF × " + f.num(k, 2)) + ", the wider tail (higher " + ptail() + ") is the");
+      SDX.setText("r-big", sm.wider + " implementation");
+      var medianFlip = (sm.qc[0] > sm.qp[0]) !== (sm.tailC > sm.tailP);
+      SDX.setText("r-why", ptail() + ": product " + money(sm.tailP) + ", compound " + money(sm.tailC) + ". The " + sm.wider +
+        " one is " + f.pct(bigger - 1, bigger < 1.1 ? 1 : 0) + " higher. " +
+        (medianFlip ? "The other one has the higher median (" + pq(S.qs[0]) + "), so neither is simply larger. " : "") +
+        (sm.prod.consistent && sm.comp.consistent ? "Both means match the closed form, " + money(sm.cf.E_ale) + ", within simulation error."
+          : "Not both simulated means pass the |z| check against the closed form, " + money(sm.cf.E_ale) + ", here.") + (state.step === 3
+          ? " With more events per year, the compound implementation averages over more independent magnitudes, while the " +
+            "product implementation still scales the whole year by one draw." : ""));
+    }
+    if (state.step >= 2) { drawTable(sm); drawLec(sm); }
+
+    var a = summary(1), b = summary(S.lef_scale_case);
+    SDX.setText("now", "With the notebook's LEF the wider tail is the " + a.wider + " implementation (" + ptail() + " " + money(a.tailP) +
+      " product, " + money(a.tailC) + " compound). With LEF × " + f.num(S.lef_scale_case) + " it is the " + b.wider + " implementation (" +
+      money(b.tailP) + " product, " + money(b.tailC) + " compound)." +
+      (a.wider === b.wider ? " On these simulated years the two cases agree." : " The same model on paper, and the answer flips."));
+  }
+
+  // ---- fixed text and inputs, from the model's constants -----------------------------------------------------
+  document.querySelectorAll(".t-ptail").forEach(function (el) { el.textContent = ptail(); });
+  SDX.setText("t-tail-line", ptail() + ": " + f.pct(1 - S.q_tail) + " of years lose more");
+  SDX.setText("seed-note", "This page simulates with its own random draws, so its simulated numbers differ from the notebook's. " +
+    "The closed forms are the same.");
+  var table = SDX.byId("setup-table");
+  table.innerHTML = "<tr><th>Input</th><th>Value</th></tr>";
+  [["LEF, loss events per year: PERT (min, most likely, max)", lefText(1)],
+   ["LM, loss per event: PERT", S.PLM.map(money).join(", ")],
+   ["PERT shape γ", f.num(S.GAMMA)],
+   ["Simulated years per implementation", f.num(S.pc_years)],
+   ["LEF multiples on the slider", scales.map(function (v) { return f.num(v, 2); }).join(", ")]
+  ].forEach(function (pair) {
+    var row = table.insertRow();
+    pair.forEach(function (t) { row.insertCell().textContent = t; });
+  });
+  SDX.setText("setup-note", "The inputs are the notebook's illustrative example and describe no real organisation. The slider scales " +
+    "the minimum, most likely and maximum LEF alike. The years keep their draws when the slider moves: each year's LEF draw is scaled, and its number of " +
+    "events comes from the same random number, so the curves move with the input and not with new noise.");
+
+  SDX.slider("s-scale", { label: "LEF multiplied by", min: 0, max: scales.length - 1, step: 1, value: state.scaleIndex,
+    format: function (i) { return "× " + f.num(scales[i], 2) + " (LEF " + lefText(scales[i]) + ")"; },
+    hint: "The notebook compares × " + f.num(1) + " and × " + f.num(S.lef_scale_case) + ".",
+    onInput: function (i) { state.scaleIndex = i; render(); } });
+
+  SDX.steps(3, function (current) { state.step = current; render(); });
+})();
+</script>
+</body>
+</html>

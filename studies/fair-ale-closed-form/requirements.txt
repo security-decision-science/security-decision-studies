@@ -1,0 +1,8 @@
+# Versions the published numbers were produced with (Python 3.13). The seed fixes the draws only for a given
+# numpy: a different version can generate a different stream, and the printed numbers would then not match the post.
+numpy==2.4.4
+scipy==1.17.1
+matplotlib==3.10.8
+nbformat==5.10.4
+nbconvert==7.17.1
+ipykernel==7.2.0
