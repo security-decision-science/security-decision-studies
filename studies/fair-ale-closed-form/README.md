@@ -30,9 +30,9 @@ Then open `fair_ale_closed_form.ipynb` and run all cells.
 
 If you'd rather not go through the notebook, three short pages cover the main points in about five minutes each. They run in your browser, you can enter your own inputs on each one, and nothing is sent anywhere.
 
-- [Does the ALE need a simulation?](explainers/mean-vs-simulation.html): the closed form by hand, simulated means converging to it, and when the mean is noisier than the P99.
-- [Same mean, different tail](explainers/product-vs-compound.html): the product and compound implementations, their quantiles and loss exceedance curves as LEF scales.
-- [When the ALE does need a simulation](explainers/when-ale-needs-simulation.html): correlated LEF and LM, an annual cap, and LEF rounded to whole events.
+- [Does the ALE need a simulation?](https://security-decision-science.github.io/security-decision-studies/studies/fair-ale-closed-form/explainers/mean-vs-simulation.html): the closed form by hand, simulated means converging to it, and when the mean is noisier than the P99.
+- [Same mean, different tail](https://security-decision-science.github.io/security-decision-studies/studies/fair-ale-closed-form/explainers/product-vs-compound.html): the product and compound implementations, their quantiles and loss exceedance curves as LEF scales.
+- [When the ALE does need a simulation](https://security-decision-science.github.io/security-decision-studies/studies/fair-ale-closed-form/explainers/when-ale-needs-simulation.html): correlated LEF and LM, an annual cap, and LEF rounded to whole events.
 
 ## Reference
 
