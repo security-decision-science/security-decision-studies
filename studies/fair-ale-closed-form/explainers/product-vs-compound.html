@@ -24,7 +24,7 @@
 
 <header class="top">
   <a class="brand" href="../README.md">FAIR ALE: closed form vs Monte Carlo</a>
-  <span><a href="mean-vs-simulation.html">The mean and the simulation</a> · <a href="when-it-breaks.html">When it breaks</a></span>
+  <span><a href="mean-vs-simulation.html">Does the ALE need a simulation?</a> · <a href="when-ale-needs-simulation.html">When the ALE does need a simulation</a></span>
 </header>
 
 <main>
@@ -32,7 +32,8 @@
     <h1>Same mean, different tail</h1>
     <span class="stepno" id="stepno"></span>
   </div>
-  <p class="lede">Two common ways to implement FAIR Monte Carlo give the same mean annual loss and different tails. About five minutes.</p>
+  <p class="lede">There are two common ways to implement FAIR Monte Carlo. They give the same mean annual loss, and different tails. About five minutes.</p>
+  <div id="inputs"></div>
 
   <div class="prompt" data-only="1">
     Same inputs, two implementations. <strong>Product:</strong> each simulated year draws one LEF and one LM and multiplies
@@ -41,15 +42,16 @@
   </div>
   <div class="prompt" data-only="2">
     The means agree. <strong>Now look at the tail:</strong> the quantiles and the loss exceedance curves. Which
-    implementation has the higher <span class="t-ptail"></span>?
+    implementation has the higher <span class="t-ptail"></span>? Then <strong>scale LEF with the slider</strong>: more or
+    fewer loss events per year, same LM.
   </div>
   <div class="prompt" data-only="3">
-    <strong>Scale LEF with the slider:</strong> more or fewer loss events per year, same LM. Watch which implementation has
-    the wider tail.
+    Keep moving the slider. <strong>Where does the wider tail switch</strong> from one implementation to the other, and why?
   </div>
 
-  <div class="controls" data-from="3">
-    <div id="s-scale"></div>
+  <div class="controls">
+    <div id="s-scale" data-from="2"></div>
+    <div class="action"><button id="again">Run again with new draws</button></div>
   </div>
 
   <div class="cards">
@@ -78,9 +80,9 @@
 
   <div class="takeaway" data-from="3">
     <h2>The point</h2>
-    <p>The closed form gives the mean of both implementations. It says nothing about which tail is wider. That depends
-      on the inputs, and on an implementation choice most users never see. Check which one your tool uses before
-      comparing tail numbers across tools.</p>
+    <p>The closed form gives you the mean of both implementations, and it can't tell you which tail is wider. That
+      depends on your inputs, and on an implementation choice most users never get to see. So before comparing tail
+      numbers across tools, I'd check which implementation each one uses.</p>
     <p id="now"></p>
     <p><a href="../fair_ale_closed_form.ipynb">Full treatment: the notebook</a></p>
   </div>
@@ -108,12 +110,15 @@
 <script>
 (function () {
   "use strict";
-  var S = FA.DEFAULTS, f = SDX.fmt;
+  var S = FA.fromQuery(location.search), f = SDX.fmt;
   var narrow = window.innerWidth < 560;
   var chartWidth = narrow ? 440 : 820;
   var scales = S.lef_scales;
-  var state = { step: 1, scaleIndex: scales.indexOf(1) };
-  var pool = FA.yearPool(S, S.pc_years, S.seed), cache = {};
+  var state = { step: 1, scaleIndex: scales.indexOf(1), seed: S.seed };
+  var pool, cache;
+  // The page's simulated years, for the current inputs and seed.
+  function rebuild() { pool = FA.yearPool(S, S.pc_years, state.seed); cache = {}; }
+  rebuild();
 
   function money(x) { return f.num(Math.round(x)); }
   function short(x) {
@@ -125,9 +130,9 @@
   function pq(q) { return "P" + f.num(100 * q); }
   function ptail() { return pq(S.q_tail); }
   function zLine(chk) {
-    return "± " + money(S.z_band * chk.se) + " (" + f.pct(2 * SDM.normCdf(S.z_band) - 1) + " simulation error). |z| = " +
-      f.num(Math.abs(chk.z), 1) + ", " + (chk.consistent ? "below " + f.num(S.z_rule) + ": consistent with the closed form."
-        : "not below " + f.num(S.z_rule) + ": not consistent with the closed form.");
+    return "± " + money(S.z_band * chk.se) + " (" + f.pct(2 * SDM.normCdf(S.z_band) - 1) + " simulation error). It is " +
+      f.num(Math.abs(chk.z), 1) + " standard errors from the closed form, " + (chk.consistent ? "below " + f.num(S.z_rule) + ": consistent with it."
+        : "not below " + f.num(S.z_rule) + ": not consistent with it.");
   }
 
   // Everything the page shows for one LEF multiple, computed once.
@@ -144,7 +149,7 @@
     cache[k] = out;
     return out;
   }
-  function lefText(k) { return FA.scaled(S.LEF, k).map(function (v) { return f.num(v, 2); }).join(", "); }
+  function lefText(k) { return FA.scaled(S.LEF, k).map(function (v) { return f.num(v, 4); }).join(", "); }
 
   function drawLec(sm) {
     var n = sm.P.length, lo = Infinity, hi = 0;
@@ -202,17 +207,17 @@
       SDX.setText("r-label", "Simulated means against the closed form, " + f.num(S.pc_years) + " years each");
       SDX.setText("r-big", both ? "Both agree" : sm.prod.consistent || sm.comp.consistent ? "One of them disagrees" : "Both disagree");
       SDX.setText("r-why", both
-        ? "Each simulated mean is within simulation error of " + money(sm.cf.E_ale) + ". The simulation adds noise to a number that was exact."
+        ? "Both simulated means are within simulation error of " + money(sm.cf.E_ale) + ". The simulation has added noise to a number that was exact."
         : "At least one simulated mean is further from " + money(sm.cf.E_ale) + " than the |z| rule allows. With independent LEF and LM this happens by chance in about " +
           f.pct(2 * (1 - SDM.normCdf(S.z_rule)), 1) + " of checks.");
     } else {
       var tailRatio = sm.tailC / sm.tailP, bigger = Math.max(tailRatio, 1 / tailRatio);
-      SDX.setText("r-label", (k === 1 ? "With the notebook's LEF" : "With LEF × " + f.num(k, 2)) + ", the wider tail (higher " + ptail() + ") is the");
+      SDX.setText("r-label", (k === 1 ? "With " + FA.whose(S) + " LEF" : "With LEF × " + f.num(k, 2)) + ", the wider tail (higher " + ptail() + ") is the");
       SDX.setText("r-big", sm.wider + " implementation");
       var medianFlip = (sm.qc[0] > sm.qp[0]) !== (sm.tailC > sm.tailP);
       SDX.setText("r-why", ptail() + ": product " + money(sm.tailP) + ", compound " + money(sm.tailC) + ". The " + sm.wider +
         " one is " + f.pct(bigger - 1, bigger < 1.1 ? 1 : 0) + " higher. " +
-        (medianFlip ? "The other one has the higher median (" + pq(S.qs[0]) + "), so neither is simply larger. " : "") +
+        (medianFlip ? "Yet the other one has the higher median (" + pq(S.qs[0]) + "), so neither is simply larger. " : "") +
         (sm.prod.consistent && sm.comp.consistent ? "Both means match the closed form, " + money(sm.cf.E_ale) + ", within simulation error."
           : "Not both simulated means pass the |z| check against the closed form, " + money(sm.cf.E_ale) + ", here.") + (state.step === 3
           ? " With more events per year, the compound implementation averages over more independent magnitudes, while the " +
@@ -221,33 +226,50 @@
     if (state.step >= 2) { drawTable(sm); drawLec(sm); }
 
     var a = summary(1), b = summary(S.lef_scale_case);
-    SDX.setText("now", "With the notebook's LEF the wider tail is the " + a.wider + " implementation (" + ptail() + " " + money(a.tailP) +
+    SDX.setText("now", "With " + FA.whose(S) + " LEF the wider tail is the " + a.wider + " implementation (" + ptail() + " " + money(a.tailP) +
       " product, " + money(a.tailC) + " compound). With LEF × " + f.num(S.lef_scale_case) + " it is the " + b.wider + " implementation (" +
       money(b.tailP) + " product, " + money(b.tailC) + " compound)." +
-      (a.wider === b.wider ? " On these simulated years the two cases agree." : " The same model on paper, and the answer flips."));
+      (a.wider === b.wider ? " On these simulated years the two cases agree." : " The model is identical on paper, and the answer flips."));
   }
 
-  // ---- fixed text and inputs, from the model's constants -----------------------------------------------------
+  // ---- text that depends on the inputs -----------------------------------------------------------------------
+  function setup() {
+    var mine = !FA.isDefault(S);
+    SDX.setText("seed-note", mine ? "This page simulates your inputs with its own random draws." :
+      "This page uses its own random draws, so its simulated numbers won't match the notebook's exactly. The closed forms do.");
+    var table = SDX.byId("setup-table");
+    table.innerHTML = "<tr><th>Input</th><th>Value</th></tr>";
+    [["LEF, loss events per year: PERT (min, most likely, max)", lefText(1)],
+     ["LM, loss per event: PERT", S.PLM.map(money).join(", ")],
+     ["PERT shape γ", f.num(S.GAMMA)],
+     ["Simulated years per implementation", f.num(S.pc_years)],
+     ["LEF multiples on the slider", scales.map(function (v) { return f.num(v, 2); }).join(", ")]
+    ].forEach(function (pair) {
+      var row = table.insertRow();
+      pair.forEach(function (t) { row.insertCell().textContent = t; });
+    });
+    SDX.setText("setup-note", FA.inputsNote(S) + " The slider scales " +
+      "the minimum, most likely and maximum LEF alike. The years keep their draws when the slider moves: each year's LEF draw is scaled, and its number of " +
+      "events comes from the same random number, so the curves move with the input and not with new noise.");
+  }
+
+  // New inputs: rebuild the simulated years, keep the reader's step and slider position.
+  function apply(next) {
+    S = next;
+    rebuild();
+    setup();
+    scale.set(state.scaleIndex);
+    render();
+  }
+
   document.querySelectorAll(".t-ptail").forEach(function (el) { el.textContent = ptail(); });
   SDX.setText("t-tail-line", ptail() + ": " + f.pct(1 - S.q_tail) + " of years lose more");
-  SDX.setText("seed-note", "This page simulates with its own random draws, so its simulated numbers differ from the notebook's. " +
-    "The closed forms are the same.");
-  var table = SDX.byId("setup-table");
-  table.innerHTML = "<tr><th>Input</th><th>Value</th></tr>";
-  [["LEF, loss events per year: PERT (min, most likely, max)", lefText(1)],
-   ["LM, loss per event: PERT", S.PLM.map(money).join(", ")],
-   ["PERT shape γ", f.num(S.GAMMA)],
-   ["Simulated years per implementation", f.num(S.pc_years)],
-   ["LEF multiples on the slider", scales.map(function (v) { return f.num(v, 2); }).join(", ")]
-  ].forEach(function (pair) {
-    var row = table.insertRow();
-    pair.forEach(function (t) { row.insertCell().textContent = t; });
-  });
-  SDX.setText("setup-note", "The inputs are the notebook's illustrative example and describe no real organisation. The slider scales " +
-    "the minimum, most likely and maximum LEF alike. The years keep their draws when the slider moves: each year's LEF draw is scaled, and its number of " +
-    "events comes from the same random number, so the curves move with the input and not with new noise.");
+  setup();
+  FA.inputsPanel("inputs", [["LEF", "LEF: loss events per year (PERT)"], ["PLM", "LM: loss per event (PERT)"]],
+    function () { return S; }, apply);
+  SDX.byId("again").addEventListener("click", function () { state.seed += 1; rebuild(); render(); });
 
-  SDX.slider("s-scale", { label: "LEF multiplied by", min: 0, max: scales.length - 1, step: 1, value: state.scaleIndex,
+  var scale = SDX.slider("s-scale", { label: "LEF multiplied by", min: 0, max: scales.length - 1, step: 1, value: state.scaleIndex,
     format: function (i) { return "× " + f.num(scales[i], 2) + " (LEF " + lefText(scales[i]) + ")"; },
     hint: "The notebook compares × " + f.num(1) + " and × " + f.num(S.lef_scale_case) + ".",
     onInput: function (i) { state.scaleIndex = i; render(); } });

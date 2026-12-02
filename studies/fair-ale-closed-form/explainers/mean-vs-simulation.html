@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Does the mean ALE need a simulation? · FAIR ALE study</title>
+<title>Does the ALE need a simulation? · FAIR ALE study</title>
 <meta name="description" content="A five-minute interactive explainer: the mean annual loss has a formula; the simulation adds noise to it and is needed for the tail.">
 <link rel="stylesheet" href="assets/explainer.css">
 <style>
@@ -14,11 +14,6 @@
   .formula p { margin: 0 0 10px; }
   .formula p:last-child { margin: 0; }
   .formula b { color: var(--dark); }
-  .action { display: flex; gap: 12px; flex-wrap: wrap; }
-  .action button {
-    font: inherit; font-weight: 600; padding: 10px 26px; border-radius: 6px; cursor: pointer;
-    border: 1px solid var(--dark); background: #fff; color: var(--dark);
-  }
   .legend i.band { width: 22px; height: 12px; border: 0; background: var(--gray); opacity: 0.25; }
   .legend i.thin { border-top-width: 1px; border-top-color: #2a78d6; }
   .legend i.run { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--dark); opacity: 0.6; }
@@ -30,28 +25,29 @@
 
 <header class="top">
   <a class="brand" href="../README.md">FAIR ALE: closed form vs Monte Carlo</a>
-  <span><a href="product-vs-compound.html">Same mean, different tail</a> · <a href="when-it-breaks.html">When it breaks</a></span>
+  <span><a href="product-vs-compound.html">Same mean, different tail</a> · <a href="when-ale-needs-simulation.html">When the ALE does need a simulation</a></span>
 </header>
 
 <main>
   <div class="head">
-    <h1>Does the mean ALE need a simulation?</h1>
+    <h1>Does the ALE need a simulation?</h1>
     <span class="stepno" id="stepno"></span>
   </div>
-  <p class="lede">The mean annual loss has a formula. A simulation adds noise to it, and is needed for the tail. About five minutes.</p>
+  <p class="lede">There's a formula for the mean annual loss, so a simulation only adds noise to it. Where you do need the simulation is the tail. About five minutes.</p>
+  <div id="inputs"></div>
 
   <div class="prompt" data-only="1">
-    A FAIR scenario is estimated as PERT ranges for Loss Event Frequency (LEF) and Loss Magnitude (LM).
-    If the model treats LEF and LM as independent, then the expected annual loss is E[LEF] × E[LM].
-    <strong>Work it out by hand</strong> before running anything.
+    Say you've estimated a FAIR scenario as PERT ranges for Loss Event Frequency (LEF) and Loss Magnitude (LM).
+    If your model treats LEF and LM as independent, the expected annual loss is simply E[LEF] × E[LM].
+    <strong>Work it out by hand</strong> before running anything. A calculator is enough.
   </div>
   <div class="prompt" data-only="2">
-    Now simulate the same model. Each thin line is one run: its running mean as more years are simulated.
+    Now let's simulate the same model. Each thin line is one run: its running mean as more years are simulated.
     <strong>Move the slider</strong> to simulate more years, and press the button for new random draws.
     Where do the runs end up?
   </div>
   <div class="prompt" data-only="3">
-    The simulation is needed for the tail, such as the <span class="t-ptail"></span>. Repeat a run many times and compare how
+    So what is the simulation for? The tail, such as the <span class="t-ptail"></span>. Repeat a run many times and compare how
     much the mean and the <span class="t-ptail"></span> move from run to run. Here LM is a lognormal fitted to the
     <span class="t-ci"></span> interval. <strong>Widen its tail</strong> with the second slider.
   </div>
@@ -61,7 +57,7 @@
     <div class="cards">
       <div class="card"><h3>E[LEF]</h3><p class="num" id="c-lef"></p><p class="sub">Loss events per year, on average.</p></div>
       <div class="card"><h3>E[LM]</h3><p class="num" id="c-lm"></p><p class="sub">Loss per event, on average.</p></div>
-      <div class="card"><h3>E[ALE]</h3><p class="num tail" id="c-ale"></p><p class="sub">Expected annual loss. No simulation used.</p></div>
+      <div class="card"><h3>ALE</h3><p class="num tail" id="c-ale"></p><p class="sub">Expected annual loss. No simulation used.</p></div>
     </div>
     <p class="caption" id="more-forms"></p>
   </div>
@@ -104,9 +100,10 @@
 
   <div class="takeaway" data-from="3">
     <h2>The point</h2>
-    <p>If LEF and LM are independent, the mean ALE needs no simulation: E[LEF] × E[LM] is exact, and a simulation
-      only adds Monte Carlo error to it. The simulation is for the tail. Quantiles and loss exceedance curves have no
-      simple formula, and they carry their own simulation error, which is worth reporting.</p>
+    <p>If your model treats LEF and LM as independent, you don't need a simulation for the ALE. E[LEF] × E[LM] is
+      exact, and simulating only adds Monte Carlo error to it. The simulation is needed for the tail: quantiles and
+      loss exceedance curves have no simple formula, and they come with their own simulation error, which I'd report
+      alongside them.</p>
     <p id="now"></p>
     <p><a href="../fair_ale_closed_form.ipynb">Full treatment: the notebook</a></p>
   </div>
@@ -134,12 +131,15 @@
 <script>
 (function () {
   "use strict";
-  var S = FA.DEFAULTS, f = SDX.fmt, C = FA.closed(S);
+  var S = FA.fromQuery(location.search), f = SDX.fmt, C = FA.closed(S);
   var narrow = window.innerWidth < 560;
   var chartWidth = narrow ? 440 : 820;
   var sizes = FA.sizes(S);
   var state = { step: 1, sizeIndex: sizes.indexOf(S.n_iter), mult: 1, seed: S.seed };
-  var conv = FA.convergence(S, state.seed), pool = FA.tailPool(S, state.seed + S.n_runs);
+  var conv, pool;
+  // The page's stored draws, for the current inputs and seed.
+  function rebuild() { conv = FA.convergence(S, state.seed); pool = FA.tailPool(S, state.seed + S.n_runs); }
+  rebuild();
 
   function money(x) { return f.num(Math.round(x)); }
   function short(x) {
@@ -154,7 +154,7 @@
   function asMuch(r) { return r < 1.005 ? "about as much as" : f.num(r, r < 1.1 ? 2 : r < 10 ? 1 : 0) + " times as much as"; }
   function size() { return sizes[state.sizeIndex]; }
   function bandLevel() { return f.pct(2 * SDM.normCdf(S.z_band) - 1); }
-  function pertText(t) { return t.map(function (v) { return f.num(v, 2); }).join(", "); }
+  function pertText(t) { return t.map(function (v) { return f.num(v, 4); }).join(", "); }
 
   document.querySelectorAll(".t-ptail").forEach(function (el) { el.textContent = ptail(); });
   document.querySelectorAll(".t-ci").forEach(function (el) { el.textContent = f.pct(2 * S.CI_Q - 1); });
@@ -163,20 +163,21 @@
   // ---- step 1: the closed form by hand -------------------------------------------------------------------
   function byHand() {
     var g = S.GAMMA, L = S.LEF, P = S.PLM, box = SDX.byId("byhand");
+    SDX.clear(box);
     function row(html) { var p = document.createElement("p"); p.innerHTML = html; box.appendChild(p); }
     row("PERT mean: E = (min + γ × most likely + max) / (γ + 2), with γ = " + f.num(g) + ".");
-    row("<b>E[LEF]</b> = (" + f.num(L[0], 2) + " + " + f.num(g) + " × " + f.num(L[1], 2) + " + " + f.num(L[2], 2) + ") / " +
+    row("<b>E[LEF]</b> = (" + f.num(L[0], 4) + " + " + f.num(g) + " × " + f.num(L[1], 4) + " + " + f.num(L[2], 4) + ") / " +
         f.num(g + 2) + " = <b>" + f.num(C.E_lef, 4) + "</b> events per year");
     row("<b>E[LM]</b> = (" + money(P[0]) + " + " + f.num(g) + " × " + money(P[1]) + " + " + money(P[2]) + ") / " +
         f.num(g + 2) + " = <b>" + money(C.E_plm) + "</b>");
-    row("<b>E[ALE]</b> = " + f.num(C.E_lef, 4) + " × " + money(C.E_plm) + " = <b>" + money(C.E_ale) + "</b>");
+    row("<b>ALE</b> = " + f.num(C.E_lef, 4) + " × " + money(C.E_plm) + " = <b>" + money(C.E_ale) + "</b>");
     SDX.setText("c-lef", f.num(C.E_lef, 4));
     SDX.setText("c-lm", money(C.E_plm));
     SDX.setText("c-ale", money(C.E_ale));
     SDX.setText("more-forms", "The same works with secondary loss: E[PLM] + E[SLEF] × E[SLM] = " + money(C.E_plm) + " + " +
-      f.num(C.E_slef, 4) + " × " + money(C.E_slm) + " = " + money(C.E_lm_total) + " per event, so E[ALE] = " + money(C.E_ale_sec) +
+      f.num(C.E_slef, 4) + " × " + money(C.E_slm) + " = " + money(C.E_lm_total) + " per event, so ALE = " + money(C.E_ale_sec) +
       ". And with a lognormal LM fitted to the " + f.pct(2 * S.CI_Q - 1) + " interval from " + money(S.LM_90CI[0]) + " to " +
-      money(S.LM_90CI[1]) + ": E[LM] = exp(μ + σ²/2) = " + money(C.E_ln) + ", so E[ALE] = " + money(C.E_ale_ln) + ".");
+      money(S.LM_90CI[1]) + ": E[LM] = exp(μ + σ²/2) = " + money(C.E_ln) + ", so ALE = " + money(C.E_ale_ln) + ".");
   }
 
   // ---- step 2: running means against the closed form -------------------------------------------------------
@@ -189,7 +190,7 @@
     var el = SDX.byId("conv");
     var sc = SDX.axes(el, { width: chartWidth, height: narrow ? 320 : 340, x: [lx0, lx1], y: [y0, y1], xTicks: xt,
       yTicks: SDX.ticks(y0, y1, 5), xFormat: function (v) { return f.num(Math.pow(10, v)); }, yFormat: short,
-      xLabel: "Simulated years (scale grows tenfold at each label)", yLabel: "Simulated mean ALE" });
+      xLabel: "Simulated years (scale grows tenfold at each label)", yLabel: "Simulated mean annual loss" });
     var clip = SDX.svg("clipPath", { id: "conv-clip" });
     clip.appendChild(SDX.svg("rect", { x: sc.sx(lx0), y: sc.sy(y1), width: sc.sx(lx1) - sc.sx(lx0), height: sc.sy(y0) - sc.sy(y1) }));
     el.appendChild(clip);
@@ -216,25 +217,25 @@
     SDX.setText("r-label", "After " + f.num(n) + " simulated years, the means of the " + f.num(runs.length) + " runs range from");
     SDX.setText("r-big", money(lo) + " to " + money(hi));
     SDX.setText("r-why", "The closed form is " + money(C.E_ale) + ". The " + bandLevel() + " band at this size is ± " + money(w) +
-      ", or " + pct(w / C.E_ale) + " of the mean. " +
-      (inside === runs.length ? "All " + f.num(runs.length) + " runs end inside it."
-        : f.num(inside) + " of " + f.num(runs.length) + " runs end inside it.") +
-      " The band narrows with the square root of the number of years, and it is centred on a number you can compute exactly.");
+      " (" + pct(w / C.E_ale) + " of the mean), and " +
+      (inside === runs.length ? "all " + f.num(runs.length) + " runs end inside it."
+        : f.num(inside) + " of the " + f.num(runs.length) + " runs end inside it.") +
+      " Simulate more years and the band narrows with their square root, but it stays centred on a number you could have worked out by hand.");
     drawConv(runs, n);
-    SDX.setText("conv-note", "Product implementation: each simulated year draws one LEF and one LM and multiplies them. " +
-      "The vertical axis is cut at the edges; early runs can leave it.");
+    SDX.setText("conv-note", "These runs use the product implementation: each simulated year draws one LEF and one LM and multiplies them. " +
+      "I've cut the vertical axis at the edges, so early runs can wander off the chart.");
   }
 
   // ---- step 3: spread of the mean vs spread of the tail --------------------------------------------------
   function renderTail() {
     var n = size(), sp = pool.spread(n, state.mult), ratio = sp.cvTail / sp.cvMean;
     SDX.setText("c-cvmean", pct(sp.cvMean));
-    SDX.setText("c-cvmean-sub", "Its exact value is known: " + money(sp.exactMean) + ". From the closed-form variance its spread should be " +
+    SDX.setText("c-cvmean-sub", "We know its exact value: " + money(sp.exactMean) + ". From the closed-form variance, its spread should be " +
       pct(sp.cvMeanExact) + ".");
     SDX.setText("c-cvtail", pct(sp.cvTail));
     var beyond = Math.round(n * (1 - S.q_tail));
-    SDX.setText("c-cvtail-sub", "No closed form. " + (beyond > 1
-      ? "Each run's " + ptail() + " rests on the " + f.num(beyond) + " largest of its " + f.num(n) + " years."
+    SDX.setText("c-cvtail-sub", "There's no closed form for it. " + (beyond > 1
+      ? "Each run's " + ptail() + " rests on just the " + f.num(beyond) + " largest of its " + f.num(n) + " years."
       : "With " + f.num(n) + " years per run, each run's " + ptail() + " is set by its few largest years."));
     var noisier = sp.cvMean > sp.cvTail ? "the mean" : "the " + ptail();
     SDX.setText("r-label", "Over " + f.num(sp.runs) + " runs of " + f.num(n) + " years, with σ × " + f.num(state.mult, 2) + ", the noisier estimate is");
@@ -246,10 +247,10 @@
       why += " The runs show less spread for the mean than its closed-form variance implies (" + pct(sp.cvMeanExact) +
         "): the years that would show it are too rare to appear in " + f.num(sp.runs) + " runs.";
     }
-    SDX.setText("r-why", why + " Either way, the mean's noise is avoidable, because its exact value is known. The " + ptail() + "'s is not.");
+    SDX.setText("r-why", why + " Either way, you can avoid the mean's noise, because you know its exact value. You can't do that for the " + ptail() + ".");
     drawStrip(sp);
     SDX.setText("now", "With these settings the mean's run-to-run spread is " + pct(sp.cvMean) + " and the " + ptail() + "'s is " +
-      pct(sp.cvTail) + ". Move the sigma slider to see which one is noisier at other tail weights.");
+      pct(sp.cvTail) + ". Try the σ slider to see which one is noisier with a lighter or heavier tail.");
   }
 
   function drawStrip(sp) {
@@ -274,7 +275,7 @@
       });
     });
     SDX.setText("strip-note", "Each dot is one run of " + f.num(sp.n) + " simulated years with the product implementation. " +
-      "Up and down position within a row means nothing. Spread here is the standard deviation across runs divided by their average.");
+      "The vertical position within a row only keeps the dots apart. Spread here is the standard deviation across runs divided by their average.");
   }
 
   function render() {
@@ -282,38 +283,54 @@
     if (state.step === 3) renderTail();
   }
 
-  // ---- fixed text and inputs, from the model's constants -----------------------------------------------------
-  byHand();
-  SDX.setText("seed-note", "This page simulates with its own random draws, so its simulated numbers differ from the notebook's. " +
-    "The closed forms are the same.");
-  var table = SDX.byId("setup-table");
-  table.innerHTML = "<tr><th>Input</th><th>Value</th></tr>";
-  [["LEF, loss events per year: PERT (min, most likely, max)", pertText(S.LEF)],
-   ["PLM, primary loss per event: PERT", S.PLM.map(money).join(", ")],
-   ["SLEF, share of events with secondary loss: PERT", pertText(S.SLEF)],
-   ["SLM, secondary loss per event: PERT", S.SLM.map(money).join(", ")],
-   ["Lognormal LM: " + f.pct(2 * S.CI_Q - 1) + " interval", S.LM_90CI.map(money).join(" to ")],
-   ["Lognormal LM: μ and σ fitted to it", f.num(C.mu, 3) + " and " + f.num(C.sigma, 3)],
-   ["PERT shape γ", f.num(S.GAMMA)],
-   ["Thin runs in the convergence view", f.num(S.n_runs)],
-   ["Most runs repeated for the spread view", f.num(S.n_rep)]
-  ].forEach(function (pair) {
-    var row = table.insertRow();
-    pair.forEach(function (t) { row.insertCell().textContent = t; });
-  });
-  SDX.setText("setup-note", "The inputs are the notebook's illustrative example and describe no real organisation. The repeated runs " +
-    "take consecutive slices of " + f.num(S.tail_pool) + " stored draws, so large run sizes get fewer runs than " + f.num(S.n_rep) + ".");
+  // ---- text that depends on the inputs -----------------------------------------------------------------------
+  function setup() {
+    var mine = !FA.isDefault(S);
+    byHand();
+    SDX.setText("seed-note", mine ? "This page simulates your inputs with its own random draws." :
+      "This page uses its own random draws, so its simulated numbers won't match the notebook's exactly. The closed forms do.");
+    var table = SDX.byId("setup-table");
+    table.innerHTML = "<tr><th>Input</th><th>Value</th></tr>";
+    [["LEF, loss events per year: PERT (min, most likely, max)", pertText(S.LEF)],
+     ["PLM, primary loss per event: PERT", S.PLM.map(money).join(", ")],
+     ["SLEF, share of events with secondary loss: PERT", pertText(S.SLEF)],
+     ["SLM, secondary loss per event: PERT", S.SLM.map(money).join(", ")],
+     ["Lognormal LM: " + f.pct(2 * S.CI_Q - 1) + " interval", S.LM_90CI.map(money).join(" to ")],
+     ["Lognormal LM: μ and σ fitted to it", f.num(C.mu, 3) + " and " + f.num(C.sigma, 3)],
+     ["PERT shape γ", f.num(S.GAMMA)],
+     ["Thin runs in the convergence view", f.num(S.n_runs)],
+     ["Most runs repeated for the spread view", f.num(S.n_rep)]
+    ].forEach(function (pair) {
+      var row = table.insertRow();
+      pair.forEach(function (t) { row.insertCell().textContent = t; });
+    });
+    SDX.setText("setup-note", FA.inputsNote(S) + " The repeated runs " +
+      "take consecutive slices of " + f.num(S.tail_pool) + " stored draws, so large run sizes get fewer runs than " + f.num(S.n_rep) + ".");
+  }
+
+  // New inputs: recompute everything that depends on them, keep the reader's step and slider positions.
+  function apply(next) {
+    S = next;
+    C = FA.closed(S);
+    rebuild();
+    setup();
+    sigma.set(state.mult);
+    render();
+  }
+
+  setup();
+  FA.inputsPanel("inputs", [["LEF", "LEF: loss events per year (PERT)"], ["PLM", "PLM: primary loss per event (PERT)"],
+    ["LM_90CI", "Lognormal LM for the tail: " + f.pct(2 * S.CI_Q - 1) + " interval"]], function () { return S; }, apply);
 
   SDX.slider("s-n", { label: "Simulated years per run", min: 0, max: sizes.length - 1, step: 1, value: state.sizeIndex,
     format: function (i) { return f.num(sizes[i]); }, onInput: function (i) { state.sizeIndex = i; render(); } });
-  SDX.slider("s-sigma", { label: "Lognormal LM tail: σ multiplied by", min: S.sigma_mult_min, max: S.sigma_mult_max, step: S.sigma_mult_step,
+  var sigma = SDX.slider("s-sigma", { label: "Lognormal LM tail: σ multiplied by", min: S.sigma_mult_min, max: S.sigma_mult_max, step: S.sigma_mult_step,
     value: state.mult, format: function (k) { return f.num(k, 2) + " (σ = " + f.num(k * C.sigma, 2) + ")"; },
     hint: "The notebook tries " + S.sigma_mults.map(function (k) { return f.num(k); }).join(", ") + ".",
     onInput: function (k) { state.mult = k; render(); } });
   SDX.byId("again").addEventListener("click", function () {
     state.seed += S.n_runs + 1;
-    conv = FA.convergence(S, state.seed);
-    pool = FA.tailPool(S, state.seed + S.n_runs);
+    rebuild();
     render();
   });
 

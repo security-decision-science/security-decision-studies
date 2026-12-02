@@ -1,4 +1,4 @@
-// FAIR annual loss (ALE): the closed-form mean E[LEF]·E[LM] and its variance, the two Monte Carlo
+// FAIR annual loss: the closed-form ALE = E[LEF]·E[LM], the annual loss variance, the two Monte Carlo
 // implementations (product and compound), and the three conditions under which the closed form stops holding
 // (correlated LEF and LM, an annual cap, LEF rounded to whole events). Source: fair_ale_closed_form.ipynb.
 // Loaded by the pages as a script (global FA) and by Node (module.exports).
@@ -44,7 +44,9 @@
     cap_qs: [0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99, 0.999, 1],         // page 3 slider: cap as a quantile (1 = no cap)
     round_scales: [0.15, 0.25, 0.4, 0.6, 1, 1.5, 2],           // page 3 slider: LEF multiples for rounding
     quad_nodes: 48,                       // Gauss-Hermite nodes per dimension for Cov(LEF, LM) under the copula
-    lec_points: 200                       // points on each loss exceedance curve
+    lec_points: 200,                      // points on each loss exceedance curve
+    lef_input_max: 20                     // largest LEF maximum a reader may enter: page 2 scales LEF up to x10 over
+                                          // pc_years years, and every event is drawn, so this keeps the pages fast
   };
 
   // ---- PERT, lognormal, closed forms ---------------------------------------------------------------------
@@ -346,8 +348,102 @@
     return out;
   }
 
+  // ---- Inputs a reader can change on the pages ----------------------------------------------------------
+  // key in DEFAULTS, its name in the page address, how the pages name it, its shape (a PERT: min, most likely, max;
+  // or an interval: low, high) and, where one applies, the DEFAULTS setting that caps its largest value.
+  var EDITABLE = [{ key: "LEF", param: "lef", name: "LEF", kind: "pert", cap: "lef_input_max" },
+                  { key: "PLM", param: "plm", name: "LM per event", kind: "pert" },
+                  { key: "LM_90CI", param: "lm90", name: "the lognormal LM interval", kind: "interval" }];
+  var FIELDS = { pert: ["min", "most likely", "max"], interval: ["low", "high"] };
+
+  // What is wrong with the editable inputs of s, in words; empty when they can be used.
+  function inputErrors(s) {
+    var out = [];
+    EDITABLE.forEach(function (e) {
+      var v = s[e.key];
+      if (!Array.isArray(v) || v.length !== FIELDS[e.kind].length || !v.every(function (x) { return typeof x === "number" && isFinite(x); })) {
+        out.push(e.key + ": every value must be a number.");
+      } else if (e.kind === "pert") {
+        if (v[0] < 0) out.push(e.key + ": the minimum cannot be negative.");
+        else if (v[0] > v[1]) out.push(e.key + ": the minimum is above the most likely value.");
+        else if (v[1] > v[2]) out.push(e.key + ": the most likely value is above the maximum.");
+        else if (v[0] === v[2]) out.push(e.key + ": the maximum must be above the minimum.");
+        else if (e.cap && v[2] > s[e.cap]) out.push(e.key + ": the maximum can be at most " + s[e.cap] + " here, so the pages stay fast.");
+      } else {
+        if (v[0] <= 0) out.push(e.key + ": the low end must be above zero.");
+        else if (v[0] >= v[1]) out.push(e.key + ": the high end must be above the low end.");
+      }
+    });
+    return out;
+  }
+  // A copy of base with the editable inputs in over (arrays copied, so base is never changed).
+  function withInputs(base, over) {
+    var s = {};
+    for (var k in base) s[k] = base[k];
+    EDITABLE.forEach(function (e) { s[e.key] = (over[e.key] || base[e.key]).slice(); });
+    return s;
+  }
+  function sameArray(a, b) { return a.length === b.length && a.every(function (v, i) { return v === b[i]; }); }
+  function changed(s) { return EDITABLE.filter(function (e) { return !sameArray(s[e.key], DEFAULTS[e.key]); }); }
+  function isDefault(s) { return changed(s).length === 0; }
+  // The page address part for s: only the inputs that differ from DEFAULTS ("" when none do).
+  function toQuery(s) {
+    var parts = changed(s).map(function (e) { return e.param + "=" + s[e.key].join(","); });
+    return parts.length ? "?" + parts.join("&") : "";
+  }
+  // The inputs in a page address such as "?lef=0.5,2,6". Unknown, malformed or invalid parts are ignored, so a bad
+  // link opens the page with the notebook's inputs rather than breaking it.
+  function fromQuery(search) {
+    var over = {};
+    String(search || "").replace(/^\?/, "").split("&").forEach(function (part) {
+      var kv = part.split("="), e = EDITABLE.filter(function (x) { return x.param === kv[0]; })[0];
+      if (!e || kv.length !== 2) return;
+      var v = kv[1].split(",").map(function (t) { return t.trim() === "" ? NaN : Number(t); });
+      if (v.length === FIELDS[e.kind].length && v.every(isFinite)) over[e.key] = v;
+    });
+    var s = withInputs(DEFAULTS, over);
+    return inputErrors(s).length ? withInputs(DEFAULTS, {}) : s;
+  }
+
+  // ---- Wording and the inputs panel, shared by the pages --------------------------------------------------
+  // "the notebook's" with the notebook's inputs, "your" with the reader's.
+  function whose(s) { return isDefault(s) ? "the notebook's" : "your"; }
+  // Where the inputs come from, in one sentence that names the inputs the reader changed.
+  function inputsNote(s) {
+    var mine = changed(s).map(function (e) { return e.name; });
+    if (!mine.length) return "The inputs are the notebook's illustrative example and describe no real organisation.";
+    var list = mine.length === 1 ? mine[0] : mine.slice(0, -1).join(", ") + " and " + mine[mine.length - 1];
+    return "Your inputs: " + list + ". The rest is the notebook's illustrative example.";
+  }
+  // Browser only. Builds the "Use your own inputs" panel for the given keys ([[key, label], ...]) with SDX, keeps the
+  // page address and the links to the other pages in step with the inputs, and calls onChange(s) with each new,
+  // valid set. getS() returns the page's current inputs.
+  function inputsPanel(id, keys, getS, onChange) {
+    var X = root.SDX, s0 = getS();
+    function carry() { X.carryQuery(toQuery(getS())); }
+    X.inputsPanel(id, {
+      title: "Use your own inputs", resetLabel: "Back to the notebook's inputs",
+      intro: "Try your own scenario. Change a value and press Enter (or click outside the field), and everything on this " +
+        "page is recomputed from your numbers. Nothing leaves your device.",
+      groups: keys.map(function (k) {
+        var e = EDITABLE.filter(function (x) { return x.key === k[0]; })[0];
+        return { key: k[0], label: k[1], names: FIELDS[e.kind] };
+      }),
+      values: s0, defaults: DEFAULTS, open: !isDefault(s0),
+      errors: function (v) { return inputErrors(withInputs(getS(), v)); },
+      onApply: function (v) {
+        var next = withInputs(getS(), v);
+        if (toQuery(next) === toQuery(getS())) return;      // nothing changed (Enter then leaving the field, Reset twice)
+        onChange(next);
+        carry();
+      }
+    });
+    carry();
+  }
+
   var api = {
-    DEFAULTS: DEFAULTS, pert: pert, pertMean: pertMean, pertVar: pertVar, pertPpf: pertPpf, pertCdf: pertCdf,
+    DEFAULTS: DEFAULTS, EDITABLE: EDITABLE, inputErrors: inputErrors, withInputs: withInputs, isDefault: isDefault,
+    toQuery: toQuery, fromQuery: fromQuery, whose: whose, inputsNote: inputsNote, inputsPanel: inputsPanel, pert: pert, pertMean: pertMean, pertVar: pertVar, pertPpf: pertPpf, pertCdf: pertCdf,
     pertSampler: pertSampler, scaled: scaled, lognormalFrom90: lognormalFrom90, closed: closed,
     lognormalProduct: lognormalProduct, hermite: hermite, copulaMean: copulaMean, copulaCov: copulaCov,
     roundedExact: roundedExact, simProduct: simProduct, simCompound: simCompound,

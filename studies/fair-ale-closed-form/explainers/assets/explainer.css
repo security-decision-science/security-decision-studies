@@ -78,6 +78,26 @@ h1 { font-size: 30px; line-height: 1.25; margin: 0 0 8px; color: var(--dark); }
 .legend i.dash { border-top-style: dashed; border-top-color: var(--accent); }
 .legend i.dot { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--accent); }
 
+.action { display: flex; gap: 12px; flex-wrap: wrap; }
+.action button {
+  font: inherit; font-weight: 600; padding: 10px 26px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--dark); background: #fff; color: var(--dark);
+}
+
+.inputs { border: 1px solid var(--light); border-radius: 8px; padding: 12px 18px; margin: 0 0 32px; }
+.inputs summary { cursor: pointer; font-weight: 600; color: var(--dark); }
+.inputs .hint { color: var(--gray); font-size: 14px; margin: 10px 0 14px; }
+.inputs fieldset { border: 0; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; }
+.inputs legend { font-size: 15px; color: var(--dark); padding: 0; margin-bottom: 6px; }
+.inputs label { display: flex; flex-direction: column; font-size: 14px; color: var(--gray); }
+.inputs input {
+  font: inherit; width: 150px; padding: 6px 8px; border: 1px solid var(--light); border-radius: 4px;
+  font-variant-numeric: tabular-nums; color: var(--ink);
+}
+.inputs input:focus { outline: 2px solid var(--dark); outline-offset: 1px; }
+.inputs .error { color: var(--accent); font-weight: 600; margin: 0 0 10px; }
+.inputs .error:empty { display: none; }
+
 .setup { color: var(--gray); font-size: 14px; margin: 0 0 36px; }
 .setup summary { cursor: pointer; color: var(--dark); }
 .setup table { border-collapse: collapse; margin-top: 10px; }

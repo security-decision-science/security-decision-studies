@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>When the shortcut stops working · FAIR ALE study</title>
-<meta name="description" content="A five-minute interactive explainer: break each condition of the closed-form mean ALE on purpose and see the simulated mean move away from it.">
+<title>When the ALE does need a simulation · FAIR ALE study</title>
+<meta name="description" content="A five-minute interactive explainer: break each condition of the closed-form ALE on purpose and see the simulated mean move away from it.">
 <link rel="stylesheet" href="assets/explainer.css">
 <style>
   /* Parts this page needs that the shared stylesheet does not have yet. */
@@ -26,15 +26,16 @@
 
 <header class="top">
   <a class="brand" href="../README.md">FAIR ALE: closed form vs Monte Carlo</a>
-  <span><a href="mean-vs-simulation.html">The mean and the simulation</a> · <a href="product-vs-compound.html">Same mean, different tail</a></span>
+  <span><a href="mean-vs-simulation.html">Does the ALE need a simulation?</a> · <a href="product-vs-compound.html">Same mean, different tail</a></span>
 </header>
 
 <main>
   <div class="head">
-    <h1>When the shortcut stops working</h1>
+    <h1>When the ALE does need a simulation</h1>
     <span class="stepno" id="stepno"></span>
   </div>
-  <p class="lede">E[ALE] = E[LEF] × E[LM] holds under stated conditions. Break each one on purpose and see what the simulated mean does. About five minutes.</p>
+  <p class="lede">ALE = E[LEF] × E[LM] holds only under a few conditions. Here we break them one at a time, on purpose, and watch what the simulated mean does. About five minutes.</p>
+  <div id="inputs"></div>
 
   <div class="prompt" data-only="1">
     Suppose the same threat community drives both how often losses happen and how large they are: LEF and LM are
@@ -42,8 +43,9 @@
     E[LEF] × E[LM] + Cov(LEF, LM).
   </div>
   <div class="prompt" data-only="2">
-    Now report retained loss after an annual limit: the annual loss is capped. <strong>Lower the cap</strong>, set as a
-    quantile of the uncapped annual loss, and compare the capped mean with E[LEF] × E[LM] and with the smaller of that and the cap.
+    Now suppose you report retained loss after an annual insurance limit, so the annual loss is capped. <strong>Lower the
+    cap</strong> (set as a quantile of the uncapped annual loss) and compare the capped mean with E[LEF] × E[LM], and with
+    whichever is smaller, that or the cap.
   </div>
   <div class="prompt" data-only="3">
     Some tools turn the LEF draw into a whole number of events by rounding instead of a Poisson draw.
@@ -77,8 +79,8 @@
     <h2>The point</h2>
     <p>The closed form holds if LEF and LM are independent, each event's loss has the same distribution with a finite mean,
       the number of events has mean LEF, and the reported quantity is the uncapped annual loss. Break one, and the simulated
-      mean moves away from E[LEF] × E[LM]. Comparing the two is a quick unit test of a FAIR tool: a gap larger than the
-      simulation error means the model is doing something you may not expect.</p>
+      mean moves away from E[LEF] × E[LM]. Which makes the comparison a handy unit test for any FAIR tool: a gap larger than
+      the simulation error means the model is doing something you may not expect, and probably something you should know about.</p>
     <p id="now"></p>
     <p><a href="../fair_ale_closed_form.ipynb">Full treatment: the notebook</a></p>
   </div>
@@ -106,14 +108,18 @@
 <script>
 (function () {
   "use strict";
-  var S = FA.DEFAULTS, f = SDX.fmt, C = FA.closed(S);
+  var S = FA.fromQuery(location.search), f = SDX.fmt, C = FA.closed(S);
   var state = { step: 1, rho: 0, capIndex: S.cap_qs.length - 1, scaleIndex: S.round_scales.indexOf(1), mode: "poisson" };
   var corr = null, years = null, capBase = null;
 
   function money(x) { return f.num(Math.round(x)); }
   function pq(q) { return "P" + f.num(100 * q, 1); }
   function signed(x) { return (x >= 0 ? "+" : "−") + money(Math.abs(x)); }
-  function zText(chk) { return "|z| = " + f.num(Math.abs(chk.z), 1) + (chk.consistent ? ", below " : ", not below ") + f.num(S.z_rule) + ":"; }
+  function zText(chk) {
+    return f.num(Math.abs(chk.z), 1) + " standard errors away" + (chk.consistent ? ", below " : ", not below ") + f.num(S.z_rule) + ":";
+  }
+  // A correlation as text, with a proper minus sign.
+  function rhoText(v) { return f.num(v, 1).replace("-", "−"); }
   function verdict(id, chk) {
     var el = SDX.byId(id);
     el.textContent = chk.consistent ? "consistent." : "not consistent.";
@@ -144,15 +150,15 @@
     var a = { target: C.E_ale, chk: against(m, C.E_ale) }, b = { target: withCov, chk: against(m, withCov) };
     SDX.setText("c-sim", money(m.mean));
     SDX.setText("c-sim-sub", band(a.chk) + ", from " + f.num(corr.n) + " simulated years of the product implementation.");
-    show(a, b, ["Simulated mean, correlation " + f.num(rho, 1), "E[LEF] × E[LM]", "E[LEF] × E[LM] + Cov(LEF, LM)"]);
-    SDX.setText("r-label", rho === 0 ? "With no correlation, the covariance is" : "With correlation " + f.num(rho, 1) + ", the mean moves by Cov(LEF, LM) =");
+    show(a, b, ["Simulated mean, correlation " + rhoText(rho), "E[LEF] × E[LM]", "E[LEF] × E[LM] + Cov(LEF, LM)"]);
+    SDX.setText("r-label", rho === 0 ? "With no correlation, the covariance is" : "With correlation " + rhoText(rho) + ", the mean moves by Cov(LEF, LM) =");
     SDX.setText("r-big", rho === 0 ? "zero" : signed(cov));
     SDX.setText("r-why", rho === 0
       ? "LEF and LM are independent here, so the closed form applies."
       : "That is " + f.pct(Math.abs(cov) / C.E_ale, 1) + (cov > 0 ? " above" : " below") + " E[LEF] × E[LM]. " +
-        (a.chk.consistent ? "At this correlation the simulation cannot yet tell the difference from noise."
+        (a.chk.consistent ? "At this correlation the simulation can't yet tell the difference from noise."
           : "The simulation detects it: the closed form no longer gives the mean.") +
-        " The mean is still E[LEF] × E[LM] + Cov(LEF, LM), but the covariance has to be computed from the joint model.");
+        " The mean is still E[LEF] × E[LM] + Cov(LEF, LM); the difference here is that the covariance has to come from the joint model.");
   }
 
   // ---- step 2: a cap on annual loss ------------------------------------------------------------------------
@@ -163,6 +169,7 @@
   function capValue(q) { return q >= 1 ? Infinity : FA.quantile(capBase, q); }
   function renderCap() {
     yearsPool();
+    capSlider.set(state.capIndex);           // its label shows the cap in money, which depends on the inputs
     var q = S.cap_qs[state.capIndex], cap = capValue(q), m = FA.meanSe(isFinite(cap) ? FA.cappedMean(capBase, cap) : capBase);
     var minTarget = Math.min(C.E_ale, cap);
     var a = { target: C.E_ale, chk: against(m, C.E_ale) }, b = { target: minTarget, chk: against(m, minTarget) };
@@ -216,39 +223,58 @@
     if (state.step === 3) renderRound();
     if (state.step === 3) {
       var r = FA.roundedExact(S, S.round_scale_case), r1 = FA.roundedExact(S, 1);
-      SDX.setText("now", "Exact effect of rounding on the expected number of events: × " + f.num(r1.ratio, 3) + " with the notebook's LEF (" +
+      SDX.setText("now", "Exact effect of rounding on the expected number of events: × " + f.num(r1.ratio, 3) + " with " +
+        FA.whose(S) + " LEF (" +
         f.pct(r1.shareBelowHalf, 1) + " of draws below " + f.num(S.round_half, 1) + "), × " + f.num(r.ratio, 3) + " with LEF × " +
         f.num(S.round_scale_case, 2) + " (" + f.pct(r.shareBelowHalf, 1) + " below). Cov(LEF, LM) at the notebook's correlations: " +
-        S.rhos.map(function (rho) { return signed(FA.copulaCov(rho, S)) + " at " + f.num(rho, 1); }).join(", ") + ".");
+        S.rhos.map(function (rho) { return signed(FA.copulaCov(rho, S)) + " at " + rhoText(rho); }).join(", ") + ".");
     }
   }
 
-  // ---- fixed text and inputs, from the model's constants -------------------------------------------------------
-  SDX.setText("seed-note", "This page simulates with its own random draws, so its simulated numbers differ from the notebook's. " +
-    "The closed forms, the covariance and the exact rounding effect are computed, not simulated, and match the notebook's inputs.");
-  var table = SDX.byId("setup-table");
-  table.innerHTML = "<tr><th>Input</th><th>Value</th></tr>";
-  [["LEF, loss events per year: PERT (min, most likely, max)", S.LEF.map(function (v) { return f.num(v, 2); }).join(", ")],
-   ["LM, loss per event: PERT", S.PLM.map(money).join(", ")],
-   ["PERT shape γ", f.num(S.GAMMA)],
-   ["E[LEF] × E[LM]", money(C.E_ale)],
-   ["Simulated years, correlation", f.num(S.corr_n)],
-   ["Simulated years, cap and rounding", f.num(S.cap_years)],
-   ["Consistent with the closed form when", "|z| < " + f.num(S.z_rule)]
-  ].forEach(function (pair) {
-    var row = table.insertRow();
-    pair.forEach(function (t) { row.insertCell().textContent = t; });
-  });
-  SDX.setText("setup-note", "The inputs are the notebook's illustrative example and describe no real organisation. Correlation uses a " +
-    "Gaussian copula between the LEF and LM draws, as the notebook does; Cov(LEF, LM) is computed by numerical integration, not from " +
-    "the sample. z is the simulated mean minus the target, divided by the simulation's standard error. The draws are kept while the " +
-    "sliders move, so the numbers change with the input and not with new noise.");
+  // ---- text that depends on the inputs -----------------------------------------------------------------------
+  function setup() {
+    var mine = !FA.isDefault(S);
+    SDX.setText("seed-note", mine ? "This page simulates your inputs with its own random draws. The closed forms, " +
+      "the covariance and the exact rounding effect are computed from them, not simulated." :
+      "This page uses its own random draws, so its simulated numbers won't match the notebook's exactly. " +
+      "The closed forms, the covariance and the exact rounding effect are computed, not simulated, and those do match.");
+    var table = SDX.byId("setup-table");
+    table.innerHTML = "<tr><th>Input</th><th>Value</th></tr>";
+    [["LEF, loss events per year: PERT (min, most likely, max)", S.LEF.map(function (v) { return f.num(v, 4); }).join(", ")],
+     ["LM, loss per event: PERT", S.PLM.map(money).join(", ")],
+     ["PERT shape γ", f.num(S.GAMMA)],
+     ["E[LEF] × E[LM]", money(C.E_ale)],
+     ["Simulated years, correlation", f.num(S.corr_n)],
+     ["Simulated years, cap and rounding", f.num(S.cap_years)],
+     ["Consistent with the closed form when", "|z| < " + f.num(S.z_rule)]
+    ].forEach(function (pair) {
+      var row = table.insertRow();
+      pair.forEach(function (t) { row.insertCell().textContent = t; });
+    });
+    SDX.setText("setup-note", FA.inputsNote(S) + " Correlation uses a " +
+      "Gaussian copula between the LEF and LM draws, as the notebook does; Cov(LEF, LM) is computed by numerical integration, not from " +
+      "the sample. z is the simulated mean minus the target, divided by the simulation's standard error. The draws are kept while the " +
+      "sliders move, so the numbers change with the input and not with new noise.");
+  }
+
+  // New inputs: recompute everything that depends on them, keep the reader's step and slider positions.
+  function apply(next) {
+    S = next;
+    C = FA.closed(S);
+    corr = null; years = null; capBase = null;
+    setup();
+    render();
+  }
+
+  setup();
+  FA.inputsPanel("inputs", [["LEF", "LEF: loss events per year (PERT)"], ["PLM", "LM: loss per event (PERT)"]],
+    function () { return S; }, apply);
 
   SDX.slider("s-rho", { label: "Correlation between LEF and LM (Gaussian copula)", min: S.rho_min, max: S.rho_max, step: S.rho_step,
-    value: state.rho, format: function (v) { return f.num(v, 1); },
-    hint: "The notebook tries " + S.rhos.map(function (v) { return f.num(v, 1); }).join(" and ") + ".",
+    value: state.rho, format: function (v) { return rhoText(v); },
+    hint: "The notebook tries " + S.rhos.map(rhoText).join(" and ") + ".",
     onInput: function (v) { state.rho = Number(v.toFixed(6)); render(); } });
-  SDX.slider("s-cap", { label: "Annual cap, as a quantile of the uncapped annual loss", min: 0, max: S.cap_qs.length - 1, step: 1,
+  var capSlider = SDX.slider("s-cap", { label: "Annual cap, as a quantile of the uncapped annual loss", min: 0, max: S.cap_qs.length - 1, step: 1,
     value: state.capIndex, format: function (i) {
       var q = S.cap_qs[i];
       if (q >= 1) return "No cap";

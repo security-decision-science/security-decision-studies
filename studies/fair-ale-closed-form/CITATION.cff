@@ -10,7 +10,7 @@ keywords:
   - cyber risk quantification
   - monte carlo
   - aggregate loss
-  - wald identity
+  - wald equation
 repository-code: "https://github.com/security-decision-science/security-decision-studies"
 license: MIT
 version: "0.1.0"
