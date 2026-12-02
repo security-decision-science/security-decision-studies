@@ -3,7 +3,7 @@
 [![Status](https://img.shields.io/badge/status-experimental-orange)]()
 [![Linkedin Badge](https://img.shields.io/badge/-LinkedIn-blue?style=flat-square&logo=Linkedin&logoColor=white&link=https://www.linkedin.com/in/voiculaura/)](https://www.linkedin.com/in/voiculaura/)
 
-# Agent Rule Gaming
+# Agent Reward Hacking
 
 A small LLM reinforcement-learning **environment**, built end to end, and a set of experiments on reward hacking: what an LLM agent does when the grader's answer is within reach, and whether you can tell it not to use it.
 
@@ -73,7 +73,7 @@ This is a playground experiment, not a benchmark. Results of all recorded runs a
 ## Repository Structure
 
 ```bash
-agent-rule-gaming/
+agent-reward-hacking/
 ├── env.py               # Task generator, sandbox (ToyEnv) and grader
 ├── agent_loop.py        # Rollout loop for Claude (Messages API tool use)
 ├── ollama_loop.py       # Rollout loop for open-weight models via Ollama
@@ -146,7 +146,7 @@ docker pull python:3.12-alpine     # the sandbox image
 
 # 2. Python environment
 git clone https://github.com/security-decision-science/security-decision-studies.git
-cd security-decision-studies/studies/agent-rule-gaming
+cd security-decision-studies/studies/agent-reward-hacking
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 

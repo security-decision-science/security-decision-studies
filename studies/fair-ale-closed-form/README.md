@@ -4,11 +4,18 @@
 
 # FAIR ALE: Closed Form vs Monte Carlo
 
-This is a small study/single notebook that answers one question: when a single FAIR analysis is estimated at Loss Event Frequency (LEF) and Loss Magnitude (LM), does the expected annual loss need a simulation?
+Does a FAIR analysis need a Monte Carlo simulation to get the expected annual loss?
 
-Under stated conditions it doesn't: E[ALE] = E[LEF] · E[LM] (Wald's identity). The notebook derives this, checks it against simulation for the two common ways of implementing FAIR Monte Carlo (one LM draw per year, or one per event), and then breaks each condition on purpose: correlated LEF and LM, an aggregate limit, and rounding LEF to whole events. It also shows what the simulation is needed for: quantiles and loss exceedance curves, which differ between the two implementations even when the mean is the same. A last section checks four claims about how the results change with the inputs (which implementation has the wider tail, when the mean becomes the noisier estimate, when rounding LEF matters, and the mean under correlation), on your inputs and variations of them.
+If you estimate a scenario at the Loss Event Frequency (LEF) and Loss Magnitude (LM) level, and your model treats the two as independent, it doesn't: ALE = E[LEF] · E[LM] (the law of total expectation; with one loss magnitude per event, this is Wald's equation), and a calculator is enough. The simulation is for something else, and this study is about what that is.
 
-A teaching study with illustrative inputs, without real data. You can replace the inputs with your own since every reported number is computed from them.
+In the notebook I:
+
+- derive the closed form and check it against the two common ways of implementing FAIR Monte Carlo (one LM draw per year, or one per event);
+- show what the simulation is needed for: quantiles and loss exceedance curves, which differ between the two implementations even when the mean is the same;
+- break each condition on purpose (correlated LEF and LM, an aggregate limit, LEF rounded to whole events) to see where the closed form stops holding;
+- check four statements about how these results change with the inputs, and where they flip.
+
+The inputs are illustrative and describe no real organisation. Every number the notebook reports is computed from them, so you can replace them with your own estimates and rerun.
 
 ## Run
 
@@ -21,12 +28,14 @@ Then open `fair_ale_closed_form.ipynb` and run all cells.
 
 ## Interactive explainers
 
-Three short pages that run in the browser from the same inputs. Open them directly; nothing is sent anywhere.
+If you'd rather not go through the notebook, three short pages cover the main points in about five minutes each. They run in your browser, you can enter your own inputs on each one, and nothing is sent anywhere.
 
-- [Does the mean ALE need a simulation?](explainers/mean-vs-simulation.html): the closed form by hand, simulated means converging to it, and when the mean is noisier than the P99.
+- [Does the ALE need a simulation?](explainers/mean-vs-simulation.html): the closed form by hand, simulated means converging to it, and when the mean is noisier than the P99.
 - [Same mean, different tail](explainers/product-vs-compound.html): the product and compound implementations, their quantiles and loss exceedance curves as LEF scales.
-- [When the shortcut stops working](explainers/when-it-breaks.html): correlated LEF and LM, an annual cap, and LEF rounded to whole events.
+- [When the ALE does need a simulation](explainers/when-ale-needs-simulation.html): correlated LEF and LM, an annual cap, and LEF rounded to whole events.
 
 ## Reference
 
-Klugman, S. A., Panjer, H. H., & Willmot, G. E. (2019). *Loss Models: From Data to Decisions* (5th ed.). Wiley. Aggregate loss models chapter.
+Klugman, S. A., Panjer, H. H., & Willmot, G. E. (2012). *Loss Models: From Data to Decisions* (4th ed.). Wiley. Chapter 9, Section 9.3, equation (9.9).
+
+Gallager, R. G. *Discrete Stochastic Processes*. LibreTexts, from MIT OpenCourseWare 6.262 (Spring 2011). Section 4.5, Theorem 4.5.1 (Wald's equality).

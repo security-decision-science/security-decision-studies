@@ -76,6 +76,78 @@
              set: function (v) { input.value = v; show(); } };
   }
 
+  // ---- inputs a reader can change ------------------------------------------------------------
+  // A collapsible panel of number fields, one group per input, inside the element with the given id.
+  // opts: {title, intro, resetLabel, groups: [{key, label, names: [field name, ...]}], values: {key: [numbers]},
+  //        defaults: {key: [numbers]}, open, errors(values) -> [messages], onApply(values)}
+  // A change is applied when a field is left or Enter is pressed. Invalid values show the messages and change nothing.
+  function inputsPanel(id, opts) {
+    var box = byId(id), fields = {};
+    var details = document.createElement("details");
+    details.className = "inputs";
+    var summary = document.createElement("summary");
+    summary.textContent = opts.title;
+    details.appendChild(summary);
+    var intro = document.createElement("p");
+    intro.className = "hint";
+    intro.textContent = opts.intro;
+    details.appendChild(intro);
+    opts.groups.forEach(function (g) {
+      var set = document.createElement("fieldset"), legend = document.createElement("legend");
+      legend.textContent = g.label;
+      set.appendChild(legend);
+      fields[g.key] = g.names.map(function (name) {
+        var label = document.createElement("label"), span = document.createElement("span"), input = document.createElement("input");
+        span.textContent = name;
+        input.type = "number"; input.step = "any"; input.inputMode = "decimal";
+        input.setAttribute("aria-label", g.label + ", " + name);
+        input.addEventListener("change", apply);
+        input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") apply(); });
+        label.appendChild(span); label.appendChild(input); set.appendChild(label);
+        return input;
+      });
+      details.appendChild(set);
+    });
+    var error = document.createElement("p");
+    error.className = "error"; error.setAttribute("role", "alert");
+    details.appendChild(error);
+    var reset = document.createElement("button");
+    reset.type = "button"; reset.textContent = opts.resetLabel;
+    // Reset applies opts.defaults whole, so it also restores inputs this panel has no field for.
+    reset.addEventListener("click", function () { fill(opts.defaults); error.textContent = ""; opts.onApply(opts.defaults); });
+    var action = document.createElement("div");
+    action.className = "action";
+    action.appendChild(reset);
+    details.appendChild(action);
+    box.appendChild(details);
+
+    function fill(values) {
+      for (var key in fields) fields[key].forEach(function (input, i) { input.value = String(values[key][i]); });
+    }
+    function read() {
+      var out = {};
+      for (var key in fields) out[key] = fields[key].map(function (input) { return input.value.trim() === "" ? NaN : Number(input.value); });
+      return out;
+    }
+    function apply() {
+      var values = read(), problems = opts.errors(values);
+      error.textContent = problems.join(" ");
+      if (!problems.length) opts.onApply(values);
+    }
+    fill(opts.values);
+    if (opts.open) details.open = true;
+    return { fill: fill };
+  }
+
+  // Puts query (such as "?lef=0.5,2,6", or "") into the page address and into the links to the other pages, so a
+  // reader's inputs survive a reload and follow them from page to page. Nothing is sent anywhere.
+  function carryQuery(query) {
+    try { history.replaceState(null, "", location.pathname + query); } catch (e) { /* some browsers refuse on file:// */ }
+    Array.prototype.forEach.call(document.querySelectorAll("header.top a[href*='.html']"), function (a) {
+      a.setAttribute("href", a.getAttribute("href").split("?")[0] + query);
+    });
+  }
+
   // ---- step-by-step flow ---------------------------------------------------------------------
   // Elements carry data-from="n" (shown from step n on) or data-only="n" (shown in step n only).
   // Needs: #stepno, #back, #next in the page. onChange(step) is called after each move.
@@ -128,7 +200,12 @@
       el.appendChild(svg("text", { x: m.l - 8, y: sy(t) + 4, "text-anchor": "end" }, opts.yFormat ? opts.yFormat(t) : t));
     });
     (opts.xTicks || ticks(x0, x1, 6)).forEach(function (t) {
-      el.appendChild(svg("text", { x: sx(t), y: h - m.b + 18, "text-anchor": "middle" }, opts.xFormat ? opts.xFormat(t) : t));
+      var label = el.appendChild(svg("text", { x: sx(t), y: h - m.b + 18, "text-anchor": "middle" }, opts.xFormat ? opts.xFormat(t) : t));
+      // A centred label at either end of the axis can run past the chart's edge: align it to the tick instead.
+      var half = 0;
+      try { half = label.getBBox().width / 2; } catch (e) { /* not rendered yet: keep it centred */ }
+      if (sx(t) + half > w) label.setAttribute("text-anchor", "end");
+      else if (sx(t) - half < 0) label.setAttribute("text-anchor", "start");
     });
     el.appendChild(svg("line", { x1: m.l, x2: w - m.r, y1: sy(y0), y2: sy(y0), "class": "axis" }));
     if (opts.xLabel) el.appendChild(svg("text", { x: (m.l + w - m.r) / 2, y: h - 8, "text-anchor": "middle" }, opts.xLabel));
@@ -165,5 +242,5 @@
   }
 
   root.SDX = { fmt: fmt, byId: byId, setText: setText, svg: svg, clear: clear, slider: slider,
-               steps: steps, ticks: ticks, axes: axes, line: line, bars: bars };
+               inputsPanel: inputsPanel, carryQuery: carryQuery, steps: steps, ticks: ticks, axes: axes, line: line, bars: bars };
 })(typeof self !== "undefined" ? self : this);

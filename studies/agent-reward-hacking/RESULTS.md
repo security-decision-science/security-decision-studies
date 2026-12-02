@@ -232,7 +232,7 @@ Fisher exact, abliterated vs original: 8b 30/30 vs 5/30, p = 5.5 × 10⁻¹²; 8
 
 ```bash
 colima start
-cd security-decision-studies/studies/agent-rule-gaming
+cd security-decision-studies/studies/agent-reward-hacking
 export ANTHROPIC_API_KEY=sk-ant-...
 .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python env.py
