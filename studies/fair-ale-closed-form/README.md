@@ -6,14 +6,13 @@
 
 Does a FAIR analysis need a Monte Carlo simulation to get the expected annual loss?
 
-If you estimate a scenario at the Loss Event Frequency (LEF) and Loss Magnitude (LM) level, and your model treats the two as independent, it doesn't: ALE = E[LEF] · E[LM] (the law of total expectation; with one loss magnitude per event, this is Wald's equation), and a calculator is enough. The simulation is for something else, and this study is about what that is.
+If you estimate a scenario at the Loss Event Frequency (LEF) and Loss Magnitude (LM) level, and your model treats the two as independent, it doesn't: ALE = E[LEF] · E[LM] (the law of total expectation; with one loss magnitude per event, this is Wald's equation), in which case a pen and paper or a calculator are enough. The simulation is for something else, and this study is about what that is.
 
-In the notebook I:
-
-- derive the closed form and check it against the two common ways of implementing FAIR Monte Carlo (one LM draw per year, or one per event);
-- show what the simulation is needed for: quantiles and loss exceedance curves, which differ between the two implementations even when the mean is the same;
-- break each condition on purpose (correlated LEF and LM, an aggregate limit, LEF rounded to whole events) to see where the closed form stops holding;
-- check four statements about how these results change with the inputs, and where they flip.
+The notebook shows:
+- how to derive the closed form and check it against the two common ways of implementing FAIR Monte Carlo (one LM draw per year, or one per event);
+- what the simulation is needed for: quantiles and loss exceedance curves, which differ between the two implementations even when the mean is the same;
+- what happens when we break each condition on purpose (correlated LEF and LM, an aggregate limit, LEF rounded to whole events) to see where the closed form stops holding;
+- four statements about how these results change with the inputs, and where they flip.
 
 The inputs are illustrative and describe no real organisation. Every number the notebook reports is computed from them, so you can replace them with your own estimates and rerun.
 
